@@ -1,0 +1,227 @@
+{% extends 'billing/base.html' %}
+{% block title %}Compras{% endblock %}
+
+{% block content %}
+<style>
+  .filter-toggle-btn .bi-chevron-down {
+    transition: transform 0.25s ease-in-out;
+  }
+  .filter-toggle-btn[aria-expanded="true"] .bi-chevron-down {
+    transform: rotate(180deg);
+  }
+  .filter-toggle-btn {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.2s ease;
+  }
+  .filter-toggle-btn:hover {
+    background-color: #5c636a !important;
+  }
+  .stat-card {
+    border-radius: 12px;
+    border: none;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  }
+</style>
+
+<div class="row g-3 mb-4 align-items-center">
+  <div class="col-md-6 col-sm-12">
+    <h2 class="mb-0 fw-bold text-dark">Adquisiciones y Compras</h2>
+    <p class="text-muted mb-0 small">Historial de reabastecimiento de inventario y costos de proveedor</p>
+  </div>
+  <div class="col-md-6 col-sm-12 text-md-end text-sm-start d-flex gap-2 justify-content-md-end justify-content-start flex-wrap">
+    <a href="{% url 'purchasing:purchase_create' %}" class="btn btn-primary shadow-sm">+ Registrar Compra</a>
+  </div>
+</div>
+
+<!-- Tarjetas de Estadísticas (Reporte de Costo Promedio - Reto 4) -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card stat-card bg-light border p-3">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <span class="text-uppercase text-muted fw-bold small" style="font-size: 0.75rem; letter-spacing: 0.5px;">Costo Unitario Promedio</span>
+          <h3 class="fw-bold text-primary mb-0 mt-1">${{ avg_cost|floatformat:2 }}</h3>
+        </div>
+        <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-circle">
+          <i class="bi bi-calculator" style="font-size: 1.5rem;"></i>
+        </div>
+      </div>
+      <div class="mt-2 text-muted small">
+        Promedio ponderado del costo de todos los productos comprados.
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stat-card bg-light border p-3">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <span class="text-uppercase text-muted fw-bold small" style="font-size: 0.75rem; letter-spacing: 0.5px;">Total de Transacciones</span>
+          <h3 class="fw-bold text-success mb-0 mt-1">{{ paginator.count }}</h3>
+        </div>
+        <div class="bg-success bg-opacity-10 text-success p-3 rounded-circle">
+          <i class="bi bi-cart-check" style="font-size: 1.5rem;"></i>
+        </div>
+      </div>
+      <div class="mt-2 text-muted small">
+        Número total de facturas de proveedores registradas.
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── PANEL DE FILTROS (Reto 3) ─────────────────────────────────── #}
+<div class="card mb-4 border-secondary shadow-sm">
+  <div class="card-header bg-secondary text-white fw-semibold d-flex justify-content-between align-items-center filter-toggle-btn"
+       data-bs-toggle="collapse"
+       data-bs-target="#filterCollapse"
+       aria-expanded="{% if has_active_filters %}true{% else %}false{% endif %}"
+       aria-controls="filterCollapse">
+    <div>
+      <i class="bi bi-funnel"></i> Filtros de búsqueda
+      {% if has_active_filters %}
+        <span class="badge bg-warning text-dark ms-2"><i class="bi bi-funnel-fill"></i> Filtros Activos</span>
+      {% endif %}
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      {% if has_active_filters %}
+        <a href="{% url 'purchasing:purchase_list' %}" class="btn btn-sm btn-light py-0 px-2 text-dark fw-bold border"
+           onclick="event.stopPropagation();" title="Limpiar todos los filtros">
+          <i class="bi bi-x-circle-fill text-danger"></i> Limpiar
+        </a>
+      {% endif %}
+      <i class="bi bi-chevron-down ms-1"></i>
+    </div>
+  </div>
+
+  <div class="collapse {% if has_active_filters %}show{% endif %}" id="filterCollapse">
+    <div class="card-body">
+      <form method="get" id="filter-form">
+        <div class="row g-3 mb-3">
+          <!-- Proveedor -->
+          <div class="col-md-4">
+            <label for="f-supplier" class="form-label fw-semibold">Proveedor</label>
+            <select id="f-supplier" name="supplier" class="form-select">
+              <option value="">— Todos —</option>
+              {% for s in suppliers %}
+              <option value="{{ s.id }}" {% if filter.supplier == s.id|stringformat:'s' %}selected{% endif %}>
+                {{ s.name }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Nº de Factura -->
+          <div class="col-md-4">
+            <label for="f-doc" class="form-label fw-semibold">Nº Factura Proveedor</label>
+            <input type="text" id="f-doc" name="doc_number"
+                   class="form-control"
+                   placeholder="Buscar por Nº factura…"
+                   value="{{ filter.doc_number|default_if_none:'' }}">
+          </div>
+
+          <!-- Rango de Fechas -->
+          <div class="col-md-2">
+            <label for="f-dmin" class="form-label fw-semibold">Fecha Desde</label>
+            <input type="date" id="f-dmin" name="date_min"
+                   class="form-control"
+                   value="{{ filter.date_min|default_if_none:'' }}">
+          </div>
+          <div class="col-md-2">
+            <label for="f-dmax" class="form-label fw-semibold">Fecha Hasta</label>
+            <input type="date" id="f-dmax" name="date_max"
+                   class="form-control"
+                   value="{{ filter.date_max|default_if_none:'' }}">
+          </div>
+        </div>
+
+        <div class="row g-3 align-items-end">
+          <div class="col-12 d-flex gap-2 justify-content-end">
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="bi bi-search"></i> Buscar
+            </button>
+            <a href="{% url 'purchasing:purchase_list' %}" class="btn btn-outline-secondary px-4">
+              Limpiar
+            </a>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{# ── RESUMEN DE RESULTADOS ────────────────────────────────────── #}
+<p class="text-muted small">
+  Se encontraron <strong>{{ paginator.count }}</strong> registro(s) de compra.
+  Página {{ page_obj.number }} de {{ paginator.num_pages }}.
+</p>
+
+<div class="table-responsive">
+  <table class="table table-striped table-hover align-middle">
+    <thead class="table-dark">
+      <tr>
+        <th>#</th>
+        <th>Proveedor</th>
+        <th>Nº Factura Proveedor</th>
+        <th>Fecha Compra</th>
+        <th class="text-end">Subtotal</th>
+        <th class="text-end">Impuesto</th>
+        <th class="text-end">Total</th>
+        <th class="text-center">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page_obj %}
+      <tr>
+        <td class="text-muted small">{{ item.id }}</td>
+        <td class="fw-semibold">{{ item.supplier.name }}</td>
+        <td><code>{{ item.document_number }}</code></td>
+        <td>{{ item.purchase_date|date:"d/m/Y H:i" }}</td>
+        <td class="text-end">${{ item.subtotal }}</td>
+        <td class="text-end">${{ item.tax }}</td>
+        <td class="text-end fw-bold">${{ item.total }}</td>
+        <td class="text-center text-nowrap">
+          <a href="{% url 'purchasing:purchase_detail' item.pk %}" class="btn btn-sm btn-info text-white" title="Ver Detalle">
+            <i class="bi bi-eye-fill"></i> Ver
+          </a>
+          <a href="{% url 'purchasing:purchase_update' item.pk %}" class="btn btn-sm btn-warning">Editar</a>
+          <a href="{% url 'purchasing:purchase_delete' item.pk %}" class="btn btn-sm btn-danger">Eliminar</a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="8" class="text-center py-4 text-muted">
+          No se encontraron compras con los filtros aplicados.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ── PAGINACIÓN ───────────────────────────────────────────────── #}
+{% if paginator.num_pages > 1 %}
+<nav aria-label="Paginación de compras">
+  <ul class="pagination justify-content-center">
+    <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+      <a class="page-link" href="?{{ query_string }}&page={{ page_obj.previous_page_number }}">
+        &laquo; Anterior
+      </a>
+    </li>
+    {% for num in paginator.page_range %}
+      {% if num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+      <li class="page-item {% if num == page_obj.number %}active{% endif %}">
+        <a class="page-link" href="?{{ query_string }}&page={{ num }}">{{ num }}</a>
+      </li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+      <a class="page-link" href="?{{ query_string }}&page={{ page_obj.next_page_number }}">
+        Siguiente &raquo;
+      </a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+
+{% endblock %}

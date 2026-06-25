@@ -1,0 +1,60 @@
+{% extends 'billing/base.html' %}
+{% block title %}Iniciar sesión{% endblock %}
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 75vh;">
+  <div class="col-md-6 col-lg-5">
+    <div class="card border-0 shadow-lg p-3" style="border-radius: 20px;">
+      <div class="card-body">
+        <!-- Header del Login -->
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div class="d-flex align-items-center justify-content-center bg-primary bg-opacity-10 rounded-4 text-primary" style="width: 56px; height: 56px;">
+            <i class="bi bi-person-fill fs-2"></i>
+          </div>
+          <div>
+            <h3 class="fw-bold mb-0 text-slate-800" style="font-size: 1.5rem;">Iniciar sesión</h3>
+            <p class="text-secondary small mb-0">Ingresa tus credenciales para acceder al sistema</p>
+          </div>
+        </div>
+
+        <form method="post" class="needs-validation" novalidate>
+          {% csrf_token %}
+          {% for field in form %}
+          <div class="mb-4">
+            <label class="form-label fw-bold text-slate-700" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 text-secondary px-3" style="border-radius: 12px 0 0 12px; border: 2px solid #cbd5e1; display: flex; align-items: center; justify-content: center;">
+                {% if field.html_name == 'username' %}
+                  <i class="bi bi-person"></i>
+                {% elif field.html_name == 'password' %}
+                  <i class="bi bi-lock"></i>
+                {% else %}
+                  <i class="bi bi-pencil"></i>
+                {% endif %}
+              </span>
+              <input type="{{ field.field.widget.input_type }}"
+                     name="{{ field.html_name }}"
+                     id="{{ field.id_for_label }}"
+                     class="form-control border-start-0 {% if field.errors %}is-invalid{% endif %}"
+                     style="border-radius: 0 12px 12px 0; border: 2px solid #cbd5e1; padding: 0.75rem 1rem;"
+                     value="{{ field.value|default_if_none:'' }}"
+                     required>
+              {% for error in field.errors %}
+              <div class="invalid-feedback d-block mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+          
+          <button type="submit" class="btn btn-primary w-100 py-3 fw-bold shadow-sm" style="border-radius: 12px; font-size: 1.05rem; background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%); border: none;">
+            Iniciar sesión
+          </button>
+        </form>
+        
+        <p class="mt-4 text-center text-secondary mb-0">
+          ¿No tienes cuenta? <a href="{% url 'billing:signup' %}" class="text-primary fw-semibold text-decoration-none">Registrarse</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
